@@ -1,0 +1,4 @@
+module MasarCore {
+    header "masar_core.h"
+    export *
+}

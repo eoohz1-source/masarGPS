@@ -1,0 +1,64 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --locked --manifest-path core/Cargo.toml
+
+  ipa:
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: core-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'core/src/**') }}
+          restore-keys: core-${{ runner.os }}-
+      - name: Swift logic tests
+        run: |
+          swiftc -swift-version 5 Masar/Model/*.swift Tests/main.swift -o /tmp/logic-tests
+          /tmp/logic-tests
+      - name: Build IPA
+        run: bash Scripts/build-ipa.sh
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Masar-ipa
+          path: build/Masar.ipa
+          if-no-files-found: error
+      - name: Launch in iPhone simulator
+        run: bash Scripts/smoke-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot
+          path: build/screenshot.png
+          if-no-files-found: ignore
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" build/Masar.ipa \
+            --target "$GITHUB_SHA" --title "Masar 1.0 (${{ github.run_number }})" \
+            --notes "حمّل Masar.ipa وثبّته ببرنامج مثل iloader أو SideStore."

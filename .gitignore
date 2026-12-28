@@ -1,0 +1,7 @@
+build/
+core/target/
+.DS_Store
+xcuserdata/
+# مفاتيح الجهاز: لا ترفعها أبداً
+*.mobiledevicepairing
+*pairing*.plist
