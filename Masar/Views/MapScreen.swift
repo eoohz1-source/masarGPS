@@ -48,8 +48,6 @@ struct MapScreen: View {
                 }
             }
             .environment(model)
-            .environment(\.locale, Locale(identifier: "ar_SA"))
-            .environment(\.layoutDirection, .rightToLeft)
             .tint(Color.brand)
         }
         .alert(item: sheet == nil ? $model.problem : .constant(nil))

@@ -11,7 +11,7 @@
    git init -b main
    git add .
    git commit -m "Masar 1.0"
-   git remote add origin https://github.com/eoohz1-source/masarGPS.git
+   git remote add origin https://github.com/USERNAME/masar.git
    git push -u origin main
    ```
 
@@ -28,7 +28,7 @@
 4. ملف الاقتران:
    - **iOS 27 وفوق:** من داخل مسار، «اقتران من هذا الجهاز بدون كمبيوتر».
    - **iOS 18 إلى 26:** بالكمبيوتر عن طريق [idevice_pair](https://github.com/jkcoxson/idevice_pair/releases): اختر Remote pairing ← Create ← Save to file، ثم استورده في مسار.
-5. اختر نقطة واضغط «انقل الجهاز هنا». ملفات المطور مدمجة داخل الـ IPA وتتركب لحالها أول مرة، وتتكرر بعد كل إعادة تشغيل للجهاز.
+5. اختر نقطة واضغط «انقل الجهاز هنا». أول مرة تنزل ملفات المطور (حوالي 20 م.ب) وتتركب لحالها، وتتكرر بعد كل إعادة تشغيل للجهاز.
 
 ## كيف تتأكد إنه يشتغل على الجهاز كامل
 

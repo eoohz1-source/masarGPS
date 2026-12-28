@@ -9,8 +9,6 @@ struct MasarApp: App {
         WindowGroup {
             MapScreen()
                 .environment(model)
-                .environment(\.locale, Locale(identifier: "ar_SA"))
-                .environment(\.layoutDirection, .rightToLeft)
                 .tint(Color.brand)
                 .onOpenURL { model.open($0) }
                 .onChange(of: phase) { _, new in

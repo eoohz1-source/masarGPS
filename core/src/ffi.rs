@@ -133,7 +133,12 @@ pub unsafe extern "C" fn masar_configure(
 /// `err` صالح أو NULL.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn masar_connect(err: *mut *mut c_char) -> i32 {
+    crate::log::line("=== طلب اتصال ===");
     let result = core().runtime.block_on(core().engine.connect());
+    match &result {
+        Ok(()) => crate::log::line("=== الاتصال جاهز ==="),
+        Err(e) => crate::log::line(format!("=== فشل الاتصال: رمز {} — {} ===", e.code, e.message)),
+    }
     unsafe { finish(result, err) }
 }
 
@@ -153,6 +158,10 @@ pub unsafe extern "C" fn masar_mount(
         let config = config.ok_or_else(|| CoreError::new(BAD_PAIRING_FILE, "not configured"))?;
         core().runtime.block_on(mount(&config, kind, &directory))
     })();
+    match &result {
+        Ok(()) => crate::log::line("=== تركيب ملفات المطور تم ==="),
+        Err(e) => crate::log::line(format!("=== فشل التركيب: رمز {} — {} ===", e.code, e.message)),
+    }
     unsafe { finish(result, err) }
 }
 
@@ -240,6 +249,7 @@ pub extern "C" fn masar_pause(paused: bool) {
 /// `err` صالح أو NULL.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn masar_stop(err: *mut *mut c_char) -> i32 {
+    crate::log::line("=== طلب إيقاف ورجوع للموقع الحقيقي ===");
     let result = core().runtime.block_on(core().engine.stop());
     unsafe { finish(result, err) }
 }
@@ -333,6 +343,20 @@ pub unsafe extern "C" fn masar_pair_status(text: *mut *mut c_char) -> i32 {
         unsafe { *text = if value.is_empty() { null_mut() } else { c_string(value) } };
     }
     status.stage
+}
+
+/// يرجّع سجل التشخيص كامل كنص. حرّره بـ masar_string_free.
+///
+/// # Safety
+/// الناتج يُحرّر بـ masar_string_free.
+#[unsafe(no_mangle)]
+pub extern "C" fn masar_log_read() -> *mut c_char {
+    c_string(&crate::log::dump())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn masar_log_clear() {
+    crate::log::clear();
 }
 
 #[unsafe(no_mangle)]

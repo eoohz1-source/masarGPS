@@ -40,38 +40,20 @@ enum PairingFile {
     }
 }
 
-/// ملفات المطور الرسمية من Apple، ويتحقق منها iOS بتوقيع Apple.
-/// تجي داخل التطبيق نفسه (Scripts/build-ipa.sh)، والتنزيل احتياط لو تغيّرت.
+/// ملفات المطور الرسمية من Apple، تنزل مرة وحدة ويتحقق منها iOS بتوقيع Apple.
 enum DeveloperImage {
     private static let base = "https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/main/PersonalizedImages/"
 
-    private static func name(kind: Int32) -> String {
-        kind == 5 ? "Xcode_iOS_DDI_Cryptex" : "Xcode_iOS_DDI_Personalized"
-    }
-
-    private static func files(kind: Int32) -> [String] {
-        let common = ["BuildManifest.plist", "Image.dmg.trustcache", "Image.dmg"]
-        return kind == 5 ? common + ["Image.dmg.cryptex_info", "Image.dmg.root_hash"] : common
-    }
-
     static func folder(kind: Int32) -> URL {
-        Store.folder.appendingPathComponent(name(kind: kind), isDirectory: true)
-    }
-
-    /// النسخة المدمجة داخل التطبيق، أو nil لو ناقصة.
-    static func bundled(kind: Int32) -> URL? {
-        guard let root = Bundle.main.resourceURL else { return nil }
-        let folder = root.appendingPathComponent("DDI/" + name(kind: kind), isDirectory: true)
-        let complete = files(kind: kind).allSatisfy {
-            FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path)
-        }
-        return complete ? folder : nil
+        Store.folder.appendingPathComponent(kind == 5 ? "Xcode_iOS_DDI_Cryptex" : "Xcode_iOS_DDI_Personalized", isDirectory: true)
     }
 
     static func download(kind: Int32) async throws -> URL {
         let folder = folder(kind: kind)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for name in files(kind: kind) {
+        var names = ["BuildManifest.plist", "Image.dmg.trustcache", "Image.dmg"]
+        if kind == 5 { names += ["Image.dmg.cryptex_info", "Image.dmg.root_hash"] }
+        for name in names {
             let target = folder.appendingPathComponent(name)
             if FileManager.default.fileExists(atPath: target.path) { continue }
             guard let source = URL(string: base + folder.lastPathComponent + "/" + name) else { continue }
@@ -184,24 +166,6 @@ enum Connector {
         }
     }
 
-    private static func mountImage(kind: Int32, progress: @escaping @MainActor (String) -> Void) async throws {
-        if let folder = DeveloperImage.bundled(kind: kind) {
-            await progress("تركيب ملفات المطور…")
-            if (try? await Core.mount(kind: kind, folder: folder)) != nil { return }
-            // النسخة المدمجة ما ناسبت هذا الإصدار: نجرب الأحدث من النت
-        }
-        await progress("تنزيل ملفات المطور (مرة وحدة، حوالي 20 م.ب)…")
-        let folder = try await DeveloperImage.download(kind: kind)
-        await progress("تركيب ملفات المطور…")
-        do {
-            try await Core.mount(kind: kind, folder: folder)
-        } catch {
-            // نحذفها عشان المحاولة القادمة تنزّل نسخة جديدة
-            DeveloperImage.remove(kind: kind)
-            throw error
-        }
-    }
-
     static func connect(progress: @escaping @MainActor (String) -> Void) async throws {
         if Core.status().link == .connected { return }
         guard PairingFile.exists else { throw Problem(code: 1, detail: "no pairing file") }
@@ -210,7 +174,16 @@ enum Connector {
             try await attemptFindingPort()
             return
         } catch let problem as Problem where problem.code == 4 || problem.code == 5 {
-            try await mountImage(kind: problem.code, progress: progress)
+            await progress("تنزيل ملفات المطور (مرة وحدة، حوالي 20 م.ب)…")
+            let folder = try await DeveloperImage.download(kind: problem.code)
+            await progress("تركيب ملفات المطور…")
+            do {
+                try await Core.mount(kind: problem.code, folder: folder)
+            } catch {
+                // نحذفها عشان المحاولة القادمة تنزّل نسخة جديدة
+                DeveloperImage.remove(kind: problem.code)
+                throw error
+            }
         }
         // iOS يحتاج ثواني يشغّل الخدمة بعد التركيب
         await progress("تشغيل خدمة الموقع…")

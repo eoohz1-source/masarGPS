@@ -163,4 +163,10 @@ enum Core {
     }
 
     static func cancelPairing() { masar_pair_cancel() }
+
+    // MARK: التشخيص
+
+    /// سجل آخر خطوات الاتصال، للإرسال للمطوّر لما يصير خطأ.
+    static func log() -> String { take(masar_log_read()) }
+    static func clearLog() { masar_log_clear() }
 }

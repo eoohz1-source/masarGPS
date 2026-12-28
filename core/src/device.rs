@@ -6,7 +6,7 @@
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use idevice::cryptexd::{Cryptex1Assets, install_ddi, installed_ddi};
 use idevice::dvt::location_simulation::LocationSimulationClient;
@@ -29,7 +29,9 @@ use crate::geo::Point;
 
 const HOST_NAME: &str = "Masar";
 const DVT_SERVICE: &str = "com.apple.instruments.dtservicehub";
-const STEP: Duration = Duration::from_secs(8);
+// مهلة كل خطوة. رفعناها من 8 إلى 15 لأن أول اتصال عبر LocalDevVPN (النفق المشفّر
+// ومصافحة RSD) أحياناً ياخذ أكثر من 8 ثوانٍ على شبكة بطيئة، فكان يفشل بدون داعي.
+const STEP: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -47,10 +49,23 @@ async fn step<T, E>(
 where
     E: Into<idevice::IdeviceError>,
 {
-    match timeout(STEP, fut).await {
-        Ok(Ok(v)) => Ok(v),
-        Ok(Err(e)) => Err(CoreError::device(code, what, e.into())),
-        Err(_) => Err(CoreError::new(code, format!("{what}: timed out"))),
+    let began = Instant::now();
+    let outcome = timeout(STEP, fut).await;
+    let ms = began.elapsed().as_millis();
+    match outcome {
+        Ok(Ok(v)) => {
+            crate::log::line(format!("✓ {what} ({ms}ms)"));
+            Ok(v)
+        }
+        Ok(Err(e)) => {
+            let err = CoreError::device(code, what, e.into());
+            crate::log::line(format!("✗ {what} ({ms}ms) — رمز {} — {}", err.code, err.message));
+            Err(err)
+        }
+        Err(_) => {
+            crate::log::line(format!("✗ {what} — انتهت المهلة بعد {ms}ms"));
+            Err(CoreError::new(code, format!("{what}: timed out")))
+        }
     }
 }
 
@@ -68,6 +83,7 @@ pub fn parse_pairing(bytes: &[u8]) -> Result<RpPairingFile> {
 }
 
 async fn open_tunnel(config: &Config) -> Result<(AdapterHandle, RsdHandshake)> {
+    crate::log::line(format!("— فتح النفق إلى {} —", config.address));
     let bytes = tokio::fs::read(&config.pairing_file)
         .await
         .map_err(|e| CoreError::new(BAD_PAIRING_FILE, format!("open pairing file: {e}")))?;
@@ -215,8 +231,10 @@ impl Connector for DeviceConnector {
 async fn open_location(config: Config) -> Result<(AdapterHandle, Dvt)> {
     let (mut adapter, mut handshake) = open_tunnel(&config).await?;
     if !handshake.services.contains_key(DVT_SERVICE) {
+        crate::log::line("خدمة الموقع (DVT) غير متاحة — ملفات المطور غالباً مو مركّبة");
         return Err(missing_image_error(&mut adapter, &mut handshake).await);
     }
+    crate::log::line("خدمة الموقع (DVT) متاحة");
     let server = open_dvt(&mut adapter, &mut handshake).await?;
     Ok((adapter, server))
 }
@@ -264,6 +282,7 @@ async fn serve(
 
 /// يركّب ملفات المطور. تتكرر بعد كل إعادة تشغيل للجهاز.
 pub async fn mount(config: &Config, code: i32, dir: &Path) -> Result<()> {
+    crate::log::line(format!("— تركيب ملفات المطور (نوع {code}) —"));
     let fail = |what: &str, e| CoreError::device(MOUNT_FAILED, what, e);
     let (mut adapter, mut handshake) = open_tunnel(config).await?;
 

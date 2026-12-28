@@ -36,6 +36,8 @@ int32_t masar_stop(char **err);
 void masar_status(MasarStatus *out);
 char *masar_pair_start(const char *name, const char *output, char **err);
 int32_t masar_pair_status(char **text);
+char *masar_log_read(void);
+void masar_log_clear(void);
 void masar_pair_cancel(void);
 
 #endif

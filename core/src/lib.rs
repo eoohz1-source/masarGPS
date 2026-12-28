@@ -5,5 +5,6 @@ pub mod engine;
 pub mod error;
 pub mod ffi;
 pub mod geo;
+pub mod log;
 pub mod motion;
 pub mod pairing;

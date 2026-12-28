@@ -59,6 +59,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.2.${{ github.run_number }}" build/Masar.ipa build/screenshot.png \
-            --target "$GITHUB_SHA" --title "Masar 1.2 (${{ github.run_number }})" \
-            --notes "ملف مكتمل بدون توقيع: وقّعه بأي شهادة وثبّته على أي آيفون iOS 18 وفوق."
+          gh release create "v1.0.${{ github.run_number }}" build/Masar.ipa \
+            --target "$GITHUB_SHA" --title "Masar 1.0 (${{ github.run_number }})" \
+            --notes "حمّل Masar.ipa وثبّته ببرنامج مثل iloader أو SideStore."

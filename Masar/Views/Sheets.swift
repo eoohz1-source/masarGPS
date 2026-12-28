@@ -1,5 +1,6 @@
 import MapKit
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 // MARK: البحث
@@ -303,7 +304,7 @@ struct SetupList: View {
                 Text("الملف مثل مفتاح جهازك، لا ترسله لأحد.").font(.footnote).foregroundStyle(.orange)
             }
             Section("4. جرّب") {
-                Text("ارجع للخريطة، اختر نقطة، واضغط «انقل الجهاز هنا». أول مرة ياخذ نص دقيقة تقريباً يركّب ملفات المطور. إذا طلعت لك علامة «مؤكد» الخضراء فالموقع تغيّر بالجهاز كامل.")
+                Text("ارجع للخريطة، اختر نقطة، واضغط «انقل الجهاز هنا». أول مرة تنزل ملفات المطور (حوالي 20 م.ب). إذا طلعت لك علامة «مؤكد» الخضراء فالموقع تغيّر بالجهاز كامل.")
             }
         }
         .navigationTitle("التجهيز لأول مرة")
@@ -382,6 +383,13 @@ struct SettingsSheet: View {
                     Text("بعض التطبيقات تقدر تكتشف إن الموقع محاكى، لأن iOS نفسه يعلّم عليه، ومسار ما يخفي هذا الشي.")
                     Text("موقعك المشترك مع العائلة وتطبيقات التوصيل والملاحة والطوارئ بتشوف الموقع المحاكى، فرجّع موقعك الحقيقي بعد ما تخلص.")
                 }
+                Section("التشخيص") {
+                    NavigationLink { DiagnosticsView() } label: {
+                        Label("سجل التشخيص", systemImage: "stethoscope")
+                    }
+                    Text("لو وقف الاتصال عند خطوة، افتح السجل وأرسله للمطوّر عشان نعرف السبب بالضبط.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 if model.hasPairing {
                     Section {
                         Button("احذف ملف الاقتران", role: .destructive) { confirming = true }
@@ -414,6 +422,49 @@ struct SettingsSheet: View {
             Text(title)
             Spacer()
             Text(value).foregroundStyle(.secondary)
+        }
+    }
+}
+
+
+// MARK: سجل التشخيص
+
+struct DiagnosticsView: View {
+    @State private var text = Core.log()
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    UIPasteboard.general.string = text.isEmpty ? "(السجل فاضي)" : text
+                } label: {
+                    Label("انسخ السجل", systemImage: "doc.on.doc")
+                }
+                ShareLink(item: text.isEmpty ? "(السجل فاضي)" : text) {
+                    Label("أرسل السجل", systemImage: "square.and.arrow.up")
+                }
+                Button("امسح السجل", role: .destructive) {
+                    Core.clearLog()
+                    text = Core.log()
+                }
+            }
+            Section("آخر خطوات الاتصال") {
+                if text.isEmpty {
+                    Text("فاضي حالياً. جرّب تتصل ثم ارجع هنا واضغط «حدّث».")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(text)
+                        .font(.footnote.monospaced())
+                        .textSelection(.enabled)
+                }
+            }
+        }
+        .navigationTitle("سجل التشخيص")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("حدّث") { text = Core.log() }
+            }
         }
     }
 }
